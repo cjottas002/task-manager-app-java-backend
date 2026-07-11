@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · Task Manager|">Nueva tarea · Task Manager</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}" href="/css/styles.css">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Saltar al contenido</a>
+    <header th:replace="~{fragments/app-shell :: header}"></header>
+
+    <main id="main-content" class="page-shell page-shell--narrow">
+        <nav class="breadcrumb" aria-label="Migas de pan">
+            <a th:href="@{/tasks}">Tareas</a>
+            <span aria-hidden="true">/</span>
+            <span th:text="${pageTitle}">Nueva tarea</span>
+        </nav>
+
+        <section class="form-heading" aria-labelledby="form-title">
+            <p class="overline">Detalles de la tarea</p>
+            <h1 id="form-title" th:text="${pageTitle}">Nueva tarea</h1>
+            <p>Describe una acción concreta. Podrás cambiarla o completarla desde el listado.</p>
+        </section>
+
+        <form class="task-form" method="post" th:action="@{${formAction}}" th:object="${taskForm}" novalidate>
+            <input type="hidden" th:field="*{version}">
+            <div class="form-field" th:classappend="${#fields.hasErrors('title')} ? 'form-field--error'">
+                <div class="form-field__label-row">
+                    <label for="title">Título</label>
+                    <span>Obligatorio · máximo 150</span>
+                </div>
+                <input id="title"
+                       type="text"
+                       th:field="*{title}"
+                       maxlength="150"
+                       required
+                       autocomplete="off"
+                       autofocus
+                       th:aria-invalid="${#fields.hasErrors('title')}"
+                       th:aria-describedby="${#fields.hasErrors('title')} ? 'title-error' : null">
+                <p id="title-error" class="field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}">
+                    Escribe un título para la tarea
+                </p>
+            </div>
+
+            <div class="form-field" th:classappend="${#fields.hasErrors('description')} ? 'form-field--error'">
+                <div class="form-field__label-row">
+                    <label for="description">Descripción</label>
+                    <span>Opcional · máximo 2.000</span>
+                </div>
+                <textarea id="description"
+                          th:field="*{description}"
+                          maxlength="2000"
+                          rows="6"
+                          th:aria-invalid="${#fields.hasErrors('description')}"
+                          th:aria-describedby="${#fields.hasErrors('description')} ? 'description-help description-error' : 'description-help'"></textarea>
+                <p id="description-help" class="field-help">Añade el contexto necesario para poder completar la tarea.</p>
+                <p id="description-error"
+                   class="field-error"
+                   th:if="${#fields.hasErrors('description')}"
+                   th:errors="*{description}">La descripción es demasiado larga</p>
+            </div>
+
+            <div class="form-actions">
+                <a class="button button--secondary" th:href="@{/tasks}">Cancelar</a>
+                <button class="button button--primary" type="submit" th:text="${submitLabel}">Crear tarea</button>
+            </div>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/app-shell :: footer}"></footer>
+</body>
+</html>

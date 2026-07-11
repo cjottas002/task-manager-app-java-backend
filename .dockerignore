@@ -1,0 +1,13 @@
+.git
+.idea
+.DS_Store
+target
+README.md
+.env
+.env.*
+!.env.example
+!.env.prod.example
+.local
+secrets
+*.key
+*.pem

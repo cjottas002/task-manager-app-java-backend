@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Task Manager App" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="task-manager-app" />
+    <option name="ACTIVE_PROFILES" value="demo" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="org.taskmanager.jlortega.TaskManagerApplication" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <envs>
+      <env name="DEMO_PASSWORD" value="demo1234" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

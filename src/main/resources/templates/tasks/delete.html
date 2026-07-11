@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Eliminar tarea · Task Manager</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}" href="/css/styles.css">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Saltar al contenido</a>
+    <header th:replace="~{fragments/app-shell :: header}"></header>
+
+    <main id="main-content" class="page-shell page-shell--dialog">
+        <section class="confirmation-card" aria-labelledby="delete-title">
+            <span class="confirmation-card__icon" aria-hidden="true">!</span>
+            <p class="overline overline--danger">Acción permanente</p>
+            <h1 id="delete-title">Eliminar tarea</h1>
+            <p>Vas a eliminar <strong th:text="|“${task.title}”|">“Nombre de la tarea”</strong>. Esta acción no se puede deshacer.</p>
+
+            <div class="form-actions">
+                <a class="button button--secondary" th:href="@{/tasks}">Cancelar</a>
+                <form method="post" th:action="@{/tasks/{id}/delete(id=${task.id})}">
+                    <input type="hidden" name="version" th:value="${task.version}">
+                    <button class="button button--danger" type="submit">Eliminar definitivamente</button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <footer th:replace="~{fragments/app-shell :: footer}"></footer>
+</body>
+</html>

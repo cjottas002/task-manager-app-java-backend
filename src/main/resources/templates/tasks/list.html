@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Gestiona tus tareas pendientes y completadas">
+    <title>Mis tareas · Task Manager</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}" href="/css/styles.css">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Saltar al contenido</a>
+    <header th:replace="~{fragments/app-shell :: header}"></header>
+
+    <main id="main-content" class="page-shell">
+        <div class="flash-message" role="status" th:if="${successMessage}" th:text="${successMessage}">
+            Cambios guardados
+        </div>
+
+        <section class="page-heading" aria-labelledby="page-title">
+            <div>
+                <p class="overline">Espacio personal</p>
+                <h1 id="page-title">Mis tareas</h1>
+                <p class="page-heading__description">Organiza lo importante y mantén visible el siguiente paso.</p>
+            </div>
+            <a class="button button--primary" th:href="@{/tasks/new}" href="/tasks/new">
+                <span aria-hidden="true">+</span>
+                Nueva tarea
+            </a>
+        </section>
+
+        <section class="work-summary" aria-label="Resumen de tareas">
+            <div class="summary-item">
+                <strong th:text="${page.pending}">3</strong>
+                <span>Pendientes</span>
+            </div>
+            <div class="summary-item">
+                <strong th:text="${page.completed}">0</strong>
+                <span>Completadas</span>
+            </div>
+            <p class="summary-note"
+               th:text="${page.total == 1} ? '1 tarea en este espacio' : |${page.total} tareas en este espacio|">
+                3 tareas en este espacio
+            </p>
+        </section>
+
+        <section class="task-section" aria-labelledby="task-list-title">
+            <div class="task-toolbar">
+                <div>
+                    <h2 id="task-list-title">Lista de tareas</h2>
+                    <p>Selecciona el estado para completar o reabrir una tarea.</p>
+                </div>
+
+                <nav class="filters" aria-label="Filtrar tareas">
+                    <a th:href="@{/tasks(status='all',page=0,size=${page.pageSize})}"
+                       th:classappend="${page.activeFilter == 'all'} ? 'filters__item--active'"
+                       th:aria-current="${page.activeFilter == 'all'} ? 'page' : null"
+                       class="filters__item">Todas <span th:text="${page.total}">3</span></a>
+                    <a th:href="@{/tasks(status='pending',page=0,size=${page.pageSize})}"
+                       th:classappend="${page.activeFilter == 'pending'} ? 'filters__item--active'"
+                       th:aria-current="${page.activeFilter == 'pending'} ? 'page' : null"
+                       class="filters__item">Pendientes <span th:text="${page.pending}">3</span></a>
+                    <a th:href="@{/tasks(status='completed',page=0,size=${page.pageSize})}"
+                       th:classappend="${page.activeFilter == 'completed'} ? 'filters__item--active'"
+                       th:aria-current="${page.activeFilter == 'completed'} ? 'page' : null"
+                       class="filters__item">Completadas <span th:text="${page.completed}">0</span></a>
+                </nav>
+            </div>
+
+            <div class="task-panel">
+                <ul class="task-list" th:if="${!page.tasks.empty}">
+                    <li class="task-item"
+                        th:each="task : ${page.tasks}"
+                        th:classappend="${task.completed} ? 'task-item--completed'">
+                        <form class="task-toggle" method="post" th:action="@{/tasks/{id}/status(id=${task.id})}">
+                            <input type="hidden"
+                                   name="status"
+                                   th:value="${task.completed} ? 'PENDING' : 'COMPLETED'">
+                            <input type="hidden" name="version" th:value="${task.version}">
+                            <button class="task-toggle__button"
+                                    type="submit"
+                                    th:classappend="${task.completed} ? 'task-toggle__button--checked'"
+                                    th:aria-pressed="${task.completed}"
+                                    th:aria-label="${task.completed} ? |Reabrir ${task.title}| : |Completar ${task.title}|">
+                                <span aria-hidden="true"></span>
+                            </button>
+                        </form>
+
+                        <article class="task-content">
+                            <div class="task-content__heading">
+                                <h3 th:text="${task.title}">Diseñar el formulario</h3>
+                                <span class="status-badge"
+                                      th:classappend="${task.completed} ? 'status-badge--completed'"
+                                      th:text="${task.statusLabel}">Pendiente</span>
+                            </div>
+                            <p th:if="${!task.description.isBlank()}" th:text="${task.description}">
+                                Añadir escritura y validación.
+                            </p>
+                            <div class="task-meta">
+                                <code th:text="|#${task.reference}|">#01980C1D</code>
+                                <span aria-hidden="true">·</span>
+                                <time th:datetime="${task.createdAtIso}" th:text="${task.createdAt}">10 jul · 20:47</time>
+                            </div>
+                        </article>
+
+                        <div class="task-actions">
+                            <a class="action-link" th:href="@{/tasks/{id}/edit(id=${task.id})}">Editar</a>
+                            <a class="action-link action-link--danger"
+                               th:href="@{/tasks/{id}/delete(id=${task.id})}">Eliminar</a>
+                        </div>
+                    </li>
+                </ul>
+
+                <div class="empty-state" th:if="${page.tasks.empty}">
+                    <span class="empty-state__icon" aria-hidden="true">✓</span>
+                    <h3>No hay tareas en esta vista</h3>
+                    <p th:if="${page.total == 0}">Crea una tarea para empezar a organizar tu trabajo.</p>
+                    <p th:unless="${page.total == 0}">Prueba otro filtro para ver el resto de tareas.</p>
+                    <a class="button button--primary" th:if="${page.total == 0}" th:href="@{/tasks/new}">Crear primera tarea</a>
+                </div>
+
+                <nav class="pagination"
+                     aria-label="Paginación de tareas"
+                     th:if="${page.filteredTotal > 0}">
+                    <p class="pagination__summary"
+                       th:text="|Mostrando ${page.firstItem()}–${page.lastItem()} de ${page.filteredTotal}|">
+                        Mostrando 1–20 de 42
+                    </p>
+
+                    <div class="pagination__controls">
+                        <a class="pagination__link pagination__link--previous"
+                           rel="prev"
+                           aria-label="Ir a la página anterior"
+                           th:if="${page.hasPrevious()}"
+                           th:href="@{/tasks(status=${page.activeFilter},page=${page.previousPage()},size=${page.pageSize})}">
+                            <span aria-hidden="true">←</span> Anterior
+                        </a>
+                        <span class="pagination__link pagination__link--previous pagination__link--disabled"
+                              role="link"
+                              aria-disabled="true"
+                              th:unless="${page.hasPrevious()}">
+                            <span aria-hidden="true">←</span> Anterior
+                        </span>
+
+                        <span class="pagination__current"
+                              aria-current="page"
+                              th:text="|Página ${page.pageNumber()} de ${page.totalPages}|">
+                            Página 1 de 3
+                        </span>
+
+                        <a class="pagination__link pagination__link--next"
+                           rel="next"
+                           aria-label="Ir a la página siguiente"
+                           th:if="${page.hasNext()}"
+                           th:href="@{/tasks(status=${page.activeFilter},page=${page.nextPage()},size=${page.pageSize})}">
+                            Siguiente <span aria-hidden="true">→</span>
+                        </a>
+                        <span class="pagination__link pagination__link--next pagination__link--disabled"
+                              role="link"
+                              aria-disabled="true"
+                              th:unless="${page.hasNext()}">
+                            Siguiente <span aria-hidden="true">→</span>
+                        </span>
+                    </div>
+                </nav>
+            </div>
+        </section>
+    </main>
+
+    <footer th:replace="~{fragments/app-shell :: footer}"></footer>
+</body>
+</html>

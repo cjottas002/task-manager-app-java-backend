@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verificar aplicación
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      - name: Configurar Java
+        uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: pom.xml
+
+      - name: Habilitar Maven Wrapper
+        run: chmod +x mvnw
+
+      - name: Validar Docker Compose
+        run: docker compose config --quiet
+
+      - name: Validar Docker Compose de producción
+        shell: bash
+        run: |
+          secrets_dir="$(mktemp -d)"
+          trap 'rm -rf "$secrets_dir"' EXIT
+          touch "$secrets_dir/database-bootstrap-password.txt"
+          touch "$secrets_dir/database-migrator-password.txt"
+          touch "$secrets_dir/database-app-password.txt"
+          touch "$secrets_dir/jwt-private.pem"
+          touch "$secrets_dir/jwt-public.pem"
+          touch "$secrets_dir/tls-certificate.pem"
+          touch "$secrets_dir/tls-private-key.pem"
+          APP_IMAGE='task-manager-app:ci' \
+          MIGRATION_IMAGE='task-manager-migrations:ci' \
+          APP_HOST='task-manager.local' \
+          DB_BOOTSTRAP_PASSWORD_SECRET_FILE="$secrets_dir/database-bootstrap-password.txt" \
+          DB_MIGRATOR_PASSWORD_SECRET_FILE="$secrets_dir/database-migrator-password.txt" \
+          DB_APP_PASSWORD_SECRET_FILE="$secrets_dir/database-app-password.txt" \
+          JWT_PRIVATE_KEY_SECRET_FILE="$secrets_dir/jwt-private.pem" \
+          JWT_PUBLIC_KEY_SECRET_FILE="$secrets_dir/jwt-public.pem" \
+          TLS_CERTIFICATE_SECRET_FILE="$secrets_dir/tls-certificate.pem" \
+          TLS_PRIVATE_KEY_SECRET_FILE="$secrets_dir/tls-private-key.pem" \
+            docker compose -f compose.prod.yaml config --quiet
+
+      - name: Compilar y ejecutar pruebas
+        run: ./mvnw --batch-mode clean verify
+
+      - name: Construir imágenes Docker
+        run: |
+          docker build --target runtime --tag task-manager-app:local .
+          docker build --target migration --tag task-manager-migrations:local .
+
+      - name: Probar despliegue de producción
+        env:
+          ALLOW_DESTRUCTIVE_PRODUCTION_SMOKE: "1"
+        run: bash docker/ci-production-smoke.sh

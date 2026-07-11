@@ -1,0 +1,117 @@
+name: task-manager-service
+
+services:
+  keygen:
+    container_name: task-manager-keygen
+    image: alpine/openssl:3.5.4@sha256:42c7389ef077aed0eb4e96d0abbd094083d701bbaff1313073b061c0c9cd8278
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        umask 077
+
+        if [ ! -s /keys/private.pem ]; then
+          openssl genpkey \
+            -algorithm RSA \
+            -pkeyopt rsa_keygen_bits:3072 \
+            -out /keys/private.pem.tmp
+          mv /keys/private.pem.tmp /keys/private.pem
+        fi
+
+        openssl pkey \
+          -in /keys/private.pem \
+          -pubout \
+          -out /keys/public.pem.tmp
+        mv /keys/public.pem.tmp /keys/public.pem
+
+        openssl pkey -in /keys/private.pem -check -noout >/dev/null
+        openssl pkey -pubin -in /keys/public.pem -noout >/dev/null
+        chmod 0444 /keys/private.pem /keys/public.pem
+    volumes:
+      - jwt-keys:/keys
+    network_mode: none
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: "no"
+    stop_grace_period: 10s
+
+  app:
+    container_name: task-manager-app
+    image: task-manager-app:local
+    build:
+      context: .
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-task_manager}
+      DB_USERNAME: ${POSTGRES_USER:-task_manager}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-task_manager}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-demo}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-demo1234}
+      JWT_ISSUER: ${JWT_ISSUER:-task-manager-service}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-task-manager-api}
+      JWT_ACCESS_TOKEN_TTL: ${JWT_ACCESS_TOKEN_TTL:-15m}
+      JWT_REFRESH_TOKEN_TTL: ${JWT_REFRESH_TOKEN_TTL:-30d}
+      JWT_PRIVATE_KEY: file:/run/secrets/jwt/private.pem
+      JWT_PUBLIC_KEY: file:/run/secrets/jwt/public.pem
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - jwt-keys:/run/secrets/jwt:ro
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/readyz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+    depends_on:
+      keygen:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    container_name: task-manager-postgres
+    image: postgres:18.3-alpine@sha256:4da1a4828be12604092fa55311276f08f9224a74a62dcb4708bd7439e2a03911
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-task_manager}
+      POSTGRES_USER: ${POSTGRES_USER:-task_manager}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-task_manager}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    restart: unless-stopped
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres-data:
+    name: task-manager-postgres-data
+  jwt-keys:
+    name: task-manager-jwt-keys
+
+networks:
+  default:
+    name: task-manager-network

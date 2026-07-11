@@ -1,0 +1,97 @@
+worker_processes auto;
+pid /tmp/nginx.pid;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    server_tokens off;
+
+    log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+                    '$status $body_bytes_sent "$http_referer" "$http_user_agent"';
+    access_log /dev/stdout main;
+    error_log /dev/stderr warn;
+
+    client_body_temp_path /tmp/client_body;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/fastcgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    sendfile on;
+    keepalive_timeout 65;
+
+    map "$request_method:$uri" $authentication_limit_key {
+        default "";
+        "POST:/login" $binary_remote_addr;
+        "POST:/api/v1/auth/login" $binary_remote_addr;
+        "POST:/api/v1/auth/refresh" $binary_remote_addr;
+    }
+
+    limit_req_zone $authentication_limit_key zone=authentication_per_ip:10m rate=5r/m;
+
+    upstream task_manager_app {
+        server app:8080;
+        keepalive 32;
+    }
+
+    server {
+        listen 80 default_server;
+        server_name _;
+        return 444;
+    }
+
+    server {
+        listen 80;
+        server_name ${APP_HOST};
+        return 308 https://${APP_HOST}$request_uri;
+    }
+
+    server {
+        listen 443 ssl default_server;
+        server_name _;
+        ssl_certificate /run/secrets/tls-certificate.pem;
+        ssl_certificate_key /run/secrets/tls-private-key.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        return 444;
+    }
+
+    server {
+        listen 443 ssl;
+        server_name ${APP_HOST};
+
+        ssl_certificate /run/secrets/tls-certificate.pem;
+        ssl_certificate_key /run/secrets/tls-private-key.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_session_tickets off;
+
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        client_max_body_size 1m;
+        limit_req zone=authentication_per_ip burst=5 nodelay;
+        limit_req_status 429;
+        error_page 429 = @rate_limited;
+
+        location @rate_limited {
+            add_header Retry-After 60 always;
+            return 429;
+        }
+
+        location / {
+            proxy_pass http://task_manager_app;
+            proxy_http_version 1.1;
+            proxy_hide_header Strict-Transport-Security;
+            proxy_set_header Host ${APP_HOST};
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Host ${APP_HOST};
+            proxy_set_header X-Forwarded-Port 443;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header Connection "";
+            proxy_connect_timeout 5s;
+            proxy_read_timeout 30s;
+            proxy_send_timeout 30s;
+        }
+    }
+}

@@ -1,0 +1,229 @@
+name: task-manager-service
+
+services:
+  edge:
+    container_name: task-manager-edge
+    image: nginx:1.29.8-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    user: "101:101"
+    entrypoint: ["/bin/sh", "/opt/task-manager/start.sh"]
+    environment:
+      APP_HOST: ${APP_HOST:?Define APP_HOST with the canonical production hostname}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./docker/nginx/nginx.conf.template:/opt/task-manager/nginx.conf.template:ro
+      - ./docker/nginx/start.sh:/opt/task-manager/start.sh:ro
+    secrets:
+      - source: tls_certificate
+        target: tls-certificate.pem
+      - source: tls_private_key
+        target: tls-private-key.pem
+    depends_on:
+      app:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777,uid=101,gid=101
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    pids_limit: 128
+    restart: unless-stopped
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-check-certificate --header='Host: '$${APP_HOST} -q -O /dev/null https://127.0.0.1/readyz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    networks:
+      - edge
+
+  app:
+    container_name: task-manager-app
+    image: ${APP_IMAGE:?Define APP_IMAGE with the immutable production image reference}
+    user: "10001:10001"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-task_manager}
+      DB_USERNAME: task_manager_app
+      JWT_ISSUER: ${JWT_ISSUER:-task-manager-service}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-task-manager-api}
+      JWT_ACCESS_TOKEN_TTL: ${JWT_ACCESS_TOKEN_TTL:-15m}
+      JWT_REFRESH_TOKEN_TTL: ${JWT_REFRESH_TOKEN_TTL:-30d}
+      JWT_PRIVATE_KEY: file:/run/secrets/jwt_private.pem
+      JWT_PUBLIC_KEY: file:/run/secrets/jwt_public.pem
+    expose:
+      - "8080"
+    secrets:
+      - source: database_app_password
+        target: spring.datasource.password
+      - source: jwt_private_key
+        target: jwt_private.pem
+      - source: jwt_public_key
+        target: jwt_public.pem
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777,uid=10001,gid=10001
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/readyz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+    networks:
+      - edge
+      - data
+
+  database-bootstrap:
+    container_name: task-manager-db-bootstrap
+    image: postgres:18.3-alpine@sha256:4da1a4828be12604092fa55311276f08f9224a74a62dcb4708bd7439e2a03911
+    user: "70:70"
+    entrypoint: ["/bin/sh", "/opt/task-manager/bootstrap-roles.sh"]
+    environment:
+      HOME: /tmp
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:-task_manager}
+      PGUSER: task_manager
+    volumes:
+      - ./docker/postgres/bootstrap-roles.sh:/opt/task-manager/bootstrap-roles.sh:ro
+    secrets:
+      - source: database_bootstrap_password
+        target: database-bootstrap-password
+      - source: database_migrator_password
+        target: database-migrator-password
+      - source: database_app_password
+        target: database-app-password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777,uid=70,gid=70
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 64
+    restart: "no"
+    networks:
+      - data
+
+  migration:
+    container_name: task-manager-migration
+    image: ${MIGRATION_IMAGE:?Define MIGRATION_IMAGE with the immutable migration image reference}
+    user: "10002:10002"
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:-task_manager}
+      PGUSER: task_manager
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-task_manager}
+      FLYWAY_USER: task_manager_migrator
+      FLYWAY_CONNECT_RETRIES: "10"
+      FLYWAY_VALIDATE_MIGRATION_NAMING: "true"
+    secrets:
+      - source: database_migrator_password
+        target: database-migrator-password
+    depends_on:
+      database-bootstrap:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777,uid=10002,gid=10002
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    restart: "no"
+    networks:
+      - data
+
+  postgres:
+    container_name: task-manager-postgres
+    image: postgres:18.3-alpine@sha256:4da1a4828be12604092fa55311276f08f9224a74a62dcb4708bd7439e2a03911
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-task_manager}
+      POSTGRES_USER: task_manager
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - source: database_bootstrap_password
+        target: postgres_password
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+      - /var/run/postgresql:rw,nosuid,nodev,size=16m,mode=0775,uid=70,gid=70
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    pids_limit: 256
+    shm_size: 128m
+    restart: unless-stopped
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - data
+
+secrets:
+  database_bootstrap_password:
+    file: ${DB_BOOTSTRAP_PASSWORD_SECRET_FILE:?Define DB_BOOTSTRAP_PASSWORD_SECRET_FILE}
+  database_migrator_password:
+    file: ${DB_MIGRATOR_PASSWORD_SECRET_FILE:?Define DB_MIGRATOR_PASSWORD_SECRET_FILE}
+  database_app_password:
+    file: ${DB_APP_PASSWORD_SECRET_FILE:?Define DB_APP_PASSWORD_SECRET_FILE}
+  jwt_private_key:
+    file: ${JWT_PRIVATE_KEY_SECRET_FILE:?Define JWT_PRIVATE_KEY_SECRET_FILE}
+  jwt_public_key:
+    file: ${JWT_PUBLIC_KEY_SECRET_FILE:?Define JWT_PUBLIC_KEY_SECRET_FILE}
+  tls_certificate:
+    file: ${TLS_CERTIFICATE_SECRET_FILE:?Define TLS_CERTIFICATE_SECRET_FILE}
+  tls_private_key:
+    file: ${TLS_PRIVATE_KEY_SECRET_FILE:?Define TLS_PRIVATE_KEY_SECRET_FILE}
+
+volumes:
+  postgres-data:
+    name: task-manager-postgres-data-prod
+
+networks:
+  edge:
+    name: task-manager-edge-network-prod
+  data:
+    name: task-manager-data-network-prod
+    internal: true

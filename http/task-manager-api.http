@@ -1,0 +1,94 @@
+@baseUrl = http://localhost:8080/api/v1
+@taskId = replace-with-task-uuid
+@version = 0
+@accessToken = replace-with-access-token
+@refreshToken = replace-with-refresh-token
+
+### Iniciar sesión (copia los tokens de la respuesta en las variables superiores)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "username": "demo",
+  "password": "demo1234"
+}
+
+### Consultar el usuario autenticado
+GET {{baseUrl}}/auth/me
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Rotar los tokens
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+Accept: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### Listar tareas
+GET {{baseUrl}}/tasks?page=0&size=20
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Filtrar tareas pendientes
+GET {{baseUrl}}/tasks?status=PENDING&page=0&size=20
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Obtener una tarea
+GET {{baseUrl}}/tasks/{{taskId}}
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Crear una tarea
+POST {{baseUrl}}/tasks
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "title": "Aprender una API REST con Spring Boot",
+  "description": "Probar el contrato desde el cliente HTTP del IDE"
+}
+
+### Actualizar una tarea (reemplazo total; la versión viaja en If-Match)
+PUT {{baseUrl}}/tasks/{{taskId}}
+Content-Type: application/json
+Accept: application/json
+If-Match: "{{version}}"
+Authorization: Bearer {{accessToken}}
+
+{
+  "title": "API REST aprendida",
+  "description": "La actualización usa bloqueo optimista",
+  "status": "PENDING"
+}
+
+### Completar una tarea (la versión viaja en If-Match)
+PATCH {{baseUrl}}/tasks/{{taskId}}/status
+Content-Type: application/json
+Accept: application/json
+If-Match: "{{version}}"
+Authorization: Bearer {{accessToken}}
+
+{
+  "status": "COMPLETED"
+}
+
+### Eliminar una tarea
+DELETE {{baseUrl}}/tasks/{{taskId}}
+Accept: application/json
+If-Match: "{{version}}"
+Authorization: Bearer {{accessToken}}
+
+### Cerrar sesión y revocar el refresh token
+POST {{baseUrl}}/auth/logout
+Content-Type: application/json
+Accept: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
