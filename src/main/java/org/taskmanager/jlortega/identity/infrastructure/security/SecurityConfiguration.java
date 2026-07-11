@@ -1,18 +1,18 @@
 package org.taskmanager.jlortega.identity.infrastructure.security;
 
+import org.taskmanager.jlortega.config.ApiCorsProperties;
 import org.taskmanager.jlortega.identity.application.AuthenticationTokenPolicy;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationEventPublisher;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -35,6 +35,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.savedrequest.NullRequestCache;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
@@ -45,14 +48,12 @@ import java.util.Arrays;
 import java.util.List;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, ApiCorsProperties.class})
 public class SecurityConfiguration {
-	private static final String API_CONTENT_SECURITY_POLICY =
-			"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
-	private static final String WEB_CONTENT_SECURITY_POLICY =
-			"default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; "
-					+ "form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; "
-					+ "object-src 'none'; script-src 'self'; style-src 'self'";
+	private static final String CONTENT_SECURITY_POLICY =
+			"default-src 'self'; base-uri 'none'; connect-src 'self'; font-src 'self'; "
+					+ "form-action 'none'; frame-ancestors 'none'; img-src 'self' data:; "
+					+ "object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'";
 	private static final String PERMISSIONS_POLICY =
 			"camera=(), geolocation=(), microphone=(), payment=(), usb=()";
 
@@ -139,19 +140,33 @@ public class SecurityConfiguration {
 	}
 
 	@Bean
-	@Order(Ordered.HIGHEST_PRECEDENCE)
-	SecurityFilterChain apiSecurityFilterChain(
+	CorsConfigurationSource corsConfigurationSource(ApiCorsProperties properties) {
+		var configuration = new CorsConfiguration();
+		configuration.setAllowedOrigins(properties.allowedOrigins());
+		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+		configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "If-Match"));
+		configuration.setExposedHeaders(List.of("ETag", "Location"));
+		configuration.setAllowCredentials(false);
+		configuration.setMaxAge(3600L);
+
+		var source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/api/**", configuration);
+		return source;
+	}
+
+	@Bean
+	SecurityFilterChain securityFilterChain(
 			HttpSecurity http,
 			JwtAuthenticationConverter jwtAuthenticationConverter,
 			RestAuthenticationEntryPoint authenticationEntryPoint,
 			RestAccessDeniedHandler accessDeniedHandler) throws Exception {
 		http
-				.securityMatcher("/api/**")
 				.csrf(AbstractHttpConfigurer::disable)
+				.cors(Customizer.withDefaults())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.requestCache(cache -> cache.requestCache(new NullRequestCache()))
 				.headers(headers -> headers
-						.contentSecurityPolicy(csp -> csp.policyDirectives(API_CONTENT_SECURITY_POLICY))
+						.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
 						.referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
 						.permissionsPolicyHeader(permissions -> permissions.policy(PERMISSIONS_POLICY)))
 				.authorizeHttpRequests(authorize -> authorize
@@ -161,6 +176,16 @@ public class SecurityConfiguration {
 								"/api/v1/auth/refresh",
 								"/api/v1/auth/logout")
 						.permitAll()
+						.requestMatchers(
+								"/livez",
+								"/readyz",
+								"/error",
+								"/swagger-ui.html",
+								"/swagger-ui/**",
+								"/v3/api-docs/**")
+						.permitAll()
+						.requestMatchers(EndpointRequest.toAnyEndpoint())
+						.denyAll()
 						.anyRequest().authenticated())
 				.exceptionHandling(exceptions -> exceptions
 						.authenticationEntryPoint(authenticationEntryPoint)
@@ -169,45 +194,6 @@ public class SecurityConfiguration {
 						.authenticationEntryPoint(authenticationEntryPoint)
 						.accessDeniedHandler(accessDeniedHandler)
 						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
-		return http.build();
-	}
-
-	@Bean
-	SecurityFilterChain webSecurityFilterChain(
-			HttpSecurity http,
-			DaoAuthenticationProvider provider) throws Exception {
-		http
-				.authenticationProvider(provider)
-				.headers(headers -> headers
-						.contentSecurityPolicy(csp -> csp.policyDirectives(WEB_CONTENT_SECURITY_POLICY))
-						.referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
-						.permissionsPolicyHeader(permissions -> permissions.policy(PERMISSIONS_POLICY)))
-				.authorizeHttpRequests(authorize -> authorize
-						.requestMatchers(
-								"/livez",
-								"/readyz",
-								"/login",
-								"/error",
-								"/css/**",
-								"/images/**",
-								"/favicon.ico",
-								"/swagger-ui/**",
-								"/v3/api-docs/**")
-						.permitAll()
-						.requestMatchers(EndpointRequest.toAnyEndpoint())
-						.denyAll()
-						.anyRequest().authenticated())
-				.formLogin(form -> form
-						.loginPage("/login")
-						.loginProcessingUrl("/login")
-						.defaultSuccessUrl("/tasks", false)
-						.failureUrl("/login?error")
-						.permitAll())
-				.logout(logout -> logout
-						.logoutUrl("/logout")
-						.logoutSuccessUrl("/login?logout"))
-				.httpBasic(AbstractHttpConfigurer::disable)
-				.rememberMe(AbstractHttpConfigurer::disable);
 		return http.build();
 	}
 

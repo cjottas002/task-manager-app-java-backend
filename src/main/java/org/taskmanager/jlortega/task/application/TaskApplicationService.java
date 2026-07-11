@@ -30,14 +30,24 @@ public class TaskApplicationService implements TaskService {
 	}
 
 	@Override
-	public TaskPage findPage(UUID ownerId, Optional<TaskStatus> status, int page, int size) {
+	public TaskPage findPage(UUID ownerId, int page, int size) {
+		validatePagination(page, size);
+		return repository.findPage(ownerId, page, size);
+	}
+
+	@Override
+	public TaskPage findPage(UUID ownerId, TaskStatus status, int page, int size) {
+		validatePagination(page, size);
+		return repository.findPage(ownerId, status, page, size);
+	}
+
+	private void validatePagination(int page, int size) {
 		if (page < 0) {
 			throw new InvalidTaskQueryException("La página no puede ser negativa");
 		}
 		if (size < 1 || size > 100) {
 			throw new InvalidTaskQueryException("El tamaño de página debe estar entre 1 y 100");
 		}
-		return repository.findPage(ownerId, status, page, size);
 	}
 
 	@Override

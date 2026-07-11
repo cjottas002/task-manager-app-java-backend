@@ -23,7 +23,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -127,7 +126,7 @@ class PostgreSqlMigrationAndRepositoryIntegrationTests extends PostgreSqlIntegra
 				now.plusSeconds(1)));
 
 		// Act
-		var firstOwnerPage = taskRepository.findPage(firstOwner.id(), Optional.empty(), 0, 20);
+		var firstOwnerPage = taskRepository.findPage(firstOwner.id(), 0, 20);
 		var foreignTask = taskRepository.findById(firstOwner.id(), secondOwnerTask.id());
 		var persistedOwnerId = jdbcTemplate.queryForObject(
 				"SELECT owner_id FROM tasks WHERE id = ?",

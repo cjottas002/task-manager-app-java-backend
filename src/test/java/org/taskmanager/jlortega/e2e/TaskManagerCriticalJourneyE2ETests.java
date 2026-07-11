@@ -2,11 +2,6 @@ package org.taskmanager.jlortega.e2e;
 
 import org.taskmanager.jlortega.identity.application.port.UserAccountRepository;
 import org.taskmanager.jlortega.testing.PostgreSqlIntegrationTest;
-import org.htmlunit.Page;
-import org.htmlunit.WebClient;
-import org.htmlunit.html.HtmlButton;
-import org.htmlunit.html.HtmlForm;
-import org.htmlunit.html.HtmlPage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,7 +17,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.ObjectMapper;
 
-import java.net.URI;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -37,14 +30,13 @@ class TaskManagerCriticalJourneyE2ETests extends PostgreSqlIntegrationTest {
 	private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final String USERNAME = "demo";
 	private static final String PASSWORD = "demo1234";
-	private static final String TASK_TITLE = "Validar el recorrido E2E real";
+	private static final String TASK_TITLE = "Validar el recorrido E2E de la API";
 
 	private final RestTestClient restClient;
 	private final ObjectMapper objectMapper;
 	private final UserAccountRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JdbcTemplate jdbcTemplate;
-	private final URI baseUri;
 
 	@Autowired
 	TaskManagerCriticalJourneyE2ETests(
@@ -52,14 +44,12 @@ class TaskManagerCriticalJourneyE2ETests extends PostgreSqlIntegrationTest {
 			ObjectMapper objectMapper,
 			UserAccountRepository userRepository,
 			PasswordEncoder passwordEncoder,
-			JdbcTemplate jdbcTemplate,
-			@LocalServerPort int port) {
+			JdbcTemplate jdbcTemplate) {
 		this.restClient = restClient;
 		this.objectMapper = objectMapper;
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.jdbcTemplate = jdbcTemplate;
-		this.baseUri = URI.create("http://localhost:" + port);
 	}
 
 	@BeforeEach
@@ -87,101 +77,56 @@ class TaskManagerCriticalJourneyE2ETests extends PostgreSqlIntegrationTest {
 	}
 
 	@Test
-	void shouldLoginThroughApiAndReadCurrentUserWithBearerToken() {
+	void shouldLoginCreateTaskAndReadItThroughTheRealApi() {
 		// Arrange
-		var loginBody = """
-				{"username":"%s","password":"%s"}
-				""".formatted(USERNAME, PASSWORD);
-
-		// Act
-		var loginResult = restClient.post()
+		var loginResponse = restClient.post()
 				.uri("/api/v1/auth/login")
 				.contentType(MediaType.APPLICATION_JSON)
-				.body(loginBody)
+				.body("""
+						{"username":"%s","password":"%s"}
+						""".formatted(USERNAME, PASSWORD))
 				.exchange()
 				.expectStatus().isOk()
 				.expectHeader().valueEquals(HttpHeaders.CACHE_CONTROL, "no-store")
 				.expectBody(String.class)
 				.returnResult();
-		var loginResponse = objectMapper.readTree(loginResult.getResponseBody());
-		var accessToken = loginResponse.get("accessToken").asString();
-		var meResult = restClient.get()
-				.uri("/api/v1/auth/me")
+		var loginJson = objectMapper.readTree(loginResponse.getResponseBody());
+		var accessToken = loginJson.get("accessToken").asString();
+
+		// Act
+		var createResponse = restClient.post()
+				.uri("/api/v1/tasks")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body("""
+						{"title":"%s","description":"Creada mediante el contrato REST real"}
+						""".formatted(TASK_TITLE))
+				.exchange()
+				.expectStatus().isCreated()
+				.expectBody(String.class)
+				.returnResult();
+		var createdTask = objectMapper.readTree(createResponse.getResponseBody());
+		var taskId = createdTask.get("id").asString();
+		var taskResponse = restClient.get()
+				.uri("/api/v1/tasks/{id}", taskId)
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
 				.exchange()
 				.expectStatus().isOk()
-				.expectHeader().valueEquals(HttpHeaders.CACHE_CONTROL, "no-store")
 				.expectBody(String.class)
 				.returnResult();
 
 		// Assert
 		assertThat(accessToken).isNotBlank();
-		var currentUser = objectMapper.readTree(meResult.getResponseBody());
-		assertThat(currentUser.get("id").asString()).isEqualTo(USER_ID.toString());
-		assertThat(currentUser.get("username").asString()).isEqualTo(USERNAME);
-		assertThat(currentUser.get("role").asString()).isEqualTo("USER");
-	}
-
-	@Test
-	void shouldLoginAndCreateVisibleTaskThroughRealWebSession() throws Exception {
-		// Arrange
-		try (var browser = new WebClient()) {
-			browser.getOptions().setJavaScriptEnabled(false);
-			browser.getOptions().setCssEnabled(false);
-			browser.getOptions().setThrowExceptionOnFailingStatusCode(false);
-			var loginPage = browser.<HtmlPage>getPage(baseUri.resolve("/login").toURL());
-			var loginForm = findFormByClass(loginPage, "login-form");
-			assertCsrfToken(loginForm);
-			loginForm.getInputByName("username").type(USERNAME);
-			loginForm.getInputByName("password").type(PASSWORD);
-
-			// Act - login y comprobación negativa de CSRF
-			HtmlPage tasksPage = clickSubmit(loginForm);
-			var sessionCookie = browser.getCookieManager().getCookie("JSESSIONID");
-			var formWithoutCsrfPage = browser.<HtmlPage>getPage(baseUri.resolve("/tasks/new").toURL());
-			var formWithoutCsrf = findFormByClass(formWithoutCsrfPage, "task-form");
-			formWithoutCsrf.getInputByName("_csrf").remove();
-			formWithoutCsrf.getInputByName("title").type("No debe persistirse");
-			formWithoutCsrf.getTextAreaByName("description").type("Petición deliberadamente sin CSRF");
-			Page forbiddenPage = clickSubmit(formWithoutCsrf);
-			var createPage = browser.<HtmlPage>getPage(baseUri.resolve("/tasks/new").toURL());
-			var taskForm = findFormByClass(createPage, "task-form");
-			assertCsrfToken(taskForm);
-			taskForm.getInputByName("title").type(TASK_TITLE);
-			taskForm.getTextAreaByName("description").type("Creada con cookie de sesión y token CSRF reales");
-			HtmlPage taskListPage = clickSubmit(taskForm);
-
-			// Assert
-			assertThat(tasksPage.getUrl().getPath()).isEqualTo("/tasks");
-			assertThat(sessionCookie).isNotNull();
-			assertThat(forbiddenPage.getWebResponse().getStatusCode()).isEqualTo(403);
-			assertThat(taskListPage.getUrl().getPath()).isEqualTo("/tasks");
-			assertThat(taskListPage.asNormalizedText())
-					.contains("Tarea creada correctamente")
-					.contains(TASK_TITLE)
-					.doesNotContain("No debe persistirse");
-		}
+		assertThat(createResponse.getResponseHeaders().getLocation())
+				.hasPath("/api/v1/tasks/" + taskId);
+		var task = objectMapper.readTree(taskResponse.getResponseBody());
+		assertThat(task.get("id").asString()).isEqualTo(taskId);
+		assertThat(task.get("title").asString()).isEqualTo(TASK_TITLE);
+		assertThat(task.get("status").asString()).isEqualTo("PENDING");
 	}
 
 	private void deleteOwnedData() {
 		jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", USER_ID);
 		jdbcTemplate.update("DELETE FROM tasks WHERE owner_id = ?", USER_ID);
-	}
-
-	private static void assertCsrfToken(HtmlForm form) {
-		assertThat(form.getInputByName("_csrf").getValue()).isNotBlank();
-	}
-
-	private static HtmlForm findFormByClass(HtmlPage page, String className) {
-		HtmlForm form = page.getFirstByXPath(
-				"//form[contains(concat(' ', normalize-space(@class), ' '), ' " + className + " ')]");
-		assertThat(form).isNotNull();
-		return form;
-	}
-
-	private static <P extends Page> P clickSubmit(HtmlForm form) throws Exception {
-		HtmlButton button = form.getFirstByXPath(".//button[@type='submit']");
-		assertThat(button).isNotNull();
-		return button.click();
 	}
 }

@@ -10,7 +10,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,13 +23,11 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -179,28 +176,6 @@ class AuthenticationSecurityIntegrationTests {
 		result.andExpect(status().isNotFound())
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
 				.andExpect(jsonPath("$.status").value(404));
-	}
-
-	@Test
-	void shouldAuthenticateWebFormWithCsrfAndSession() throws Exception {
-		// Arrange
-		var loginRequest = post("/login")
-				.with(csrf())
-				.param("username", DEMO_USERNAME)
-				.param("password", DEMO_PASSWORD);
-
-		// Act
-		var loginResult = mockMvc.perform(loginRequest)
-				.andExpect(status().is3xxRedirection())
-				.andExpect(redirectedUrl("/tasks"))
-				.andReturn();
-		var session = (MockHttpSession) loginResult.getRequest().getSession(false);
-		var pageResult = mockMvc.perform(get("/tasks").session(session));
-
-		// Assert
-		pageResult.andExpect(status().isOk())
-				.andExpect(content().string(containsString("Lista de tareas")))
-				.andExpect(content().string(containsString("Cerrar sesión")));
 	}
 
 	private TokenValues login(String username, String password) throws Exception {

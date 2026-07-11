@@ -66,7 +66,7 @@ class TaskRestControllerTests {
 	@Test
 	void shouldReturnDefaultEmptyTaskPage() throws Exception {
 		// Arrange
-		when(taskService.findPage(OWNER_ID, Optional.empty(), 0, 20))
+		when(taskService.findPage(OWNER_ID, 0, 20))
 				.thenReturn(new TaskPage(List.of(), 0, 0, 0, 20));
 		var request = get(API_PATH);
 
@@ -85,14 +85,14 @@ class TaskRestControllerTests {
 						  "totalPages": 0
 						}
 						""", JsonCompareMode.STRICT));
-		verify(taskService).findPage(OWNER_ID, Optional.empty(), 0, 20);
+		verify(taskService).findPage(OWNER_ID, 0, 20);
 	}
 
 	@Test
 	void shouldReturnFilteredAndPaginatedTasks() throws Exception {
 		// Arrange
 		var task = task(TaskStatus.COMPLETED, 3);
-		when(taskService.findPage(OWNER_ID, Optional.of(TaskStatus.COMPLETED), 2, 5))
+		when(taskService.findPage(OWNER_ID, TaskStatus.COMPLETED, 2, 5))
 				.thenReturn(new TaskPage(List.of(task), 11, 3, 2, 5));
 		var request = get(API_PATH)
 				.param("status", "COMPLETED")
@@ -123,7 +123,7 @@ class TaskRestControllerTests {
 						  "totalPages": 3
 						}
 						""", JsonCompareMode.STRICT));
-		verify(taskService).findPage(OWNER_ID, Optional.of(TaskStatus.COMPLETED), 2, 5);
+		verify(taskService).findPage(OWNER_ID, TaskStatus.COMPLETED, 2, 5);
 	}
 
 	@Test

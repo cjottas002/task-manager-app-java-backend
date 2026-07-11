@@ -4,7 +4,9 @@ import org.taskmanager.jlortega.task.application.port.TaskRepository;
 import org.taskmanager.jlortega.task.application.TaskPage;
 import org.taskmanager.jlortega.task.domain.Task;
 import org.taskmanager.jlortega.task.domain.TaskStatus;
+import org.taskmanager.jlortega.task.infrastructure.persistence.entity.TaskEntity;
 import org.taskmanager.jlortega.task.infrastructure.persistence.mapper.TaskEntityMapper;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
@@ -33,14 +35,23 @@ public class JpaTaskRepositoryAdapter implements TaskRepository {
 	}
 
 	@Override
-	public TaskPage findPage(UUID ownerId, Optional<TaskStatus> status, int page, int size) {
-		var sort = Sort.by(
-				Sort.Order.desc("createdAt"),
-				Sort.Order.desc("id"));
-		var pageable = PageRequest.of(page, size, sort);
-		var entities = status
-				.map(value -> repository.findAllByOwnerIdAndStatus(ownerId, value, pageable))
-				.orElseGet(() -> repository.findAllByOwnerId(ownerId, pageable));
+	public TaskPage findPage(UUID ownerId, int page, int size) {
+		var entities = repository.findAllByOwnerId(ownerId, pageRequest(page, size));
+		return toTaskPage(entities, page, size);
+	}
+
+	@Override
+	public TaskPage findPage(UUID ownerId, TaskStatus status, int page, int size) {
+		var entities = repository.findAllByOwnerIdAndStatus(ownerId, status, pageRequest(page, size));
+		return toTaskPage(entities, page, size);
+	}
+
+	private PageRequest pageRequest(int page, int size) {
+		var sort = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+		return PageRequest.of(page, size, sort);
+	}
+
+	private TaskPage toTaskPage(Page<TaskEntity> entities, int page, int size) {
 		var tasks = entities.getContent().stream().map(mapper::toDomain).toList();
 		return new TaskPage(tasks, entities.getTotalElements(), entities.getTotalPages(), page, size);
 	}

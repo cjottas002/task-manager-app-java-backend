@@ -56,6 +56,7 @@ services:
       JWT_AUDIENCE: ${JWT_AUDIENCE:-task-manager-api}
       JWT_ACCESS_TOKEN_TTL: ${JWT_ACCESS_TOKEN_TTL:-15m}
       JWT_REFRESH_TOKEN_TTL: ${JWT_REFRESH_TOKEN_TTL:-30d}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Define the allowed frontend origins}
       JWT_PRIVATE_KEY: file:/run/secrets/jwt_private.pem
       JWT_PUBLIC_KEY: file:/run/secrets/jwt_public.pem
     expose:

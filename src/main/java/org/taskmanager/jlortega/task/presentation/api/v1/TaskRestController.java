@@ -39,7 +39,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.util.Optional;
 import java.util.UUID;
 
 @RestController
@@ -84,8 +83,10 @@ public final class TaskRestController {
 			@Min(value = 1, message = "El tamaño mínimo de página es 1")
 			@Max(value = MAX_PAGE_SIZE, message = "El tamaño máximo de página es 100") int size) {
 		var ownerId = currentUserProvider.requireUserId();
-		var domainStatus = Optional.ofNullable(status).map(mapper::toDomainStatus);
-		return mapper.toPageResponse(taskService.findPage(ownerId, domainStatus, page, size));
+		var taskPage = status == null
+				? taskService.findPage(ownerId, page, size)
+				: taskService.findPage(ownerId, mapper.toDomainStatus(status), page, size);
+		return mapper.toPageResponse(taskPage);
 	}
 
 	@GetMapping("/{id}")

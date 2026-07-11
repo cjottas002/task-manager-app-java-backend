@@ -11,7 +11,9 @@ public interface TaskService {
 
 	List<Task> findAll(UUID ownerId);
 
-	TaskPage findPage(UUID ownerId, Optional<TaskStatus> status, int page, int size);
+	TaskPage findPage(UUID ownerId, int page, int size);
+
+	TaskPage findPage(UUID ownerId, TaskStatus status, int page, int size);
 
 	Optional<Task> findById(UUID ownerId, UUID id);
 

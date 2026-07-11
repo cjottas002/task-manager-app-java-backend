@@ -1,9 +1,8 @@
 # Task Manager
 
-Aplicación web para gestionar tareas personales, con interfaz renderizada en el
-servidor y una API REST versionada. El proyecto aplica separación entre dominio,
-casos de uso, persistencia y presentación, y está preparado para ejecutarse tanto
-en un entorno local como en contenedores de producción.
+Backend API para gestionar tareas personales. Expone un contrato REST versionado,
+autenticación JWT y persistencia PostgreSQL. El frontend no forma parte de este
+proyecto: se desarrollará como una aplicación Angular independiente.
 
 ## Funcionalidades
 
@@ -11,10 +10,9 @@ en un entorno local como en contenedores de producción.
 - Estados pendiente y completada.
 - Identificadores UUID y control de concurrencia optimista.
 - Aislamiento de tareas por usuario.
-- Interfaz web responsive con Thymeleaf.
 - API REST v1 documentada con OpenAPI.
-- Autenticación web mediante sesión y protección CSRF.
 - Autenticación de API mediante JWT RS256 y refresh tokens rotatorios.
+- CORS configurable, preparado para Angular en `http://localhost:4200`.
 - Migraciones versionadas de PostgreSQL con Flyway.
 - Probes de salud para despliegues y monitorización.
 
@@ -22,14 +20,14 @@ en un entorno local como en contenedores de producción.
 
 - Java 21
 - Spring Boot 4
-- Spring Web MVC y Thymeleaf
+- Spring Web MVC
 - Spring Data JPA e Hibernate
 - Spring Security y OAuth2 Resource Server
 - PostgreSQL 18
 - Flyway
 - Maven Wrapper
 - Docker y Docker Compose
-- JUnit, Mockito, Testcontainers y HtmlUnit
+- JUnit, Mockito y Testcontainers
 
 Coordenadas Maven: `org.taskmanager.jlortega:task-manager-app:1.0.0`.
 
@@ -60,9 +58,9 @@ trabajan con formularios, view models o DTOs y nunca exponen las entidades de
 persistencia.
 
 ```text
-Web o API → Controller → Application Service → Repository Port
-                                               ↓
-                                      JPA Adapter → PostgreSQL
+Cliente HTTP → REST Controller → Application Service → Repository Port
+                                                    ↓
+                                           JPA Adapter → PostgreSQL
 ```
 
 ## Requisitos
@@ -88,7 +86,6 @@ docker compose up --build
 
 Cuando los contenedores estén saludables estarán disponibles:
 
-- Aplicación web: [http://localhost:8080](http://localhost:8080)
 - Swagger UI: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
 - OpenAPI: [http://localhost:8080/v3/api-docs/task-manager-v1](http://localhost:8080/v3/api-docs/task-manager-v1)
 - Readiness: [http://localhost:8080/readyz](http://localhost:8080/readyz)
@@ -102,6 +99,9 @@ Contraseña: demo1234
 ```
 
 La contraseña puede cambiarse mediante la variable `DEMO_PASSWORD`.
+
+El origen permitido para el futuro frontend Angular se configura con
+`CORS_ALLOWED_ORIGINS`; en desarrollo vale `http://localhost:4200` por defecto.
 
 Para detener el entorno:
 
@@ -277,9 +277,9 @@ docker compose --env-file .env.prod -f compose.prod.yaml up -d
 
 ## Seguridad
 
-- La web utiliza sesión de servidor, cookie `HttpOnly` y `Secure` en producción,
-  y protección CSRF.
-- La API es stateless y utiliza JWT RS256 de corta duración.
+- La API es completamente stateless y utiliza JWT RS256 de corta duración.
+- No se crean sesiones HTTP y CSRF está deshabilitado porque la autenticación no
+  utiliza cookies.
 - Los refresh tokens son opacos, se rotan con cada uso y sólo se almacena su hash
   SHA-256. La reutilización de un token revocado invalida los tokens activos del
   usuario.

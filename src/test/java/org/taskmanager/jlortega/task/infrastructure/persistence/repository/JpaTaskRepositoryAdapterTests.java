@@ -14,7 +14,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -98,7 +97,7 @@ class JpaTaskRepositoryAdapterTests {
 		repository.update(completed);
 
 		// Act
-		var result = repository.findPage(OWNER_ID, Optional.of(TaskStatus.PENDING), 0, 1);
+		var result = repository.findPage(OWNER_ID, TaskStatus.PENDING, 0, 1);
 
 		// Assert
 		assertThat(result.items()).hasSize(1);

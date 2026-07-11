@@ -84,14 +84,14 @@ class TaskApplicationServiceTests {
 		var repository = mock(TaskRepository.class);
 		var service = new TaskApplicationService(repository, CLOCK);
 		var expectedPage = new TaskPage(List.of(), 0, 0, 0, 20);
-		when(repository.findPage(OWNER_ID, Optional.of(TaskStatus.PENDING), 0, 20)).thenReturn(expectedPage);
+		when(repository.findPage(OWNER_ID, TaskStatus.PENDING, 0, 20)).thenReturn(expectedPage);
 
 		// Act
-		var result = service.findPage(OWNER_ID, Optional.of(TaskStatus.PENDING), 0, 20);
+		var result = service.findPage(OWNER_ID, TaskStatus.PENDING, 0, 20);
 
 		// Assert
 		assertThat(result).isSameAs(expectedPage);
-		verify(repository).findPage(OWNER_ID, Optional.of(TaskStatus.PENDING), 0, 20);
+		verify(repository).findPage(OWNER_ID, TaskStatus.PENDING, 0, 20);
 	}
 
 	@Test
@@ -101,7 +101,7 @@ class TaskApplicationServiceTests {
 		var service = new TaskApplicationService(repository, CLOCK);
 
 		// Act
-		var exception = catchThrowable(() -> service.findPage(OWNER_ID, Optional.empty(), 0, 101));
+		var exception = catchThrowable(() -> service.findPage(OWNER_ID, 0, 101));
 
 		// Assert
 		assertThat(exception)

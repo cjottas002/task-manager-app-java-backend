@@ -5,12 +5,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,12 +23,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class OperationalSecurityTests {
 
-	private static final String API_CONTENT_SECURITY_POLICY =
-			"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
-	private static final String WEB_CONTENT_SECURITY_POLICY =
-			"default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; "
-					+ "form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; "
-					+ "object-src 'none'; script-src 'self'; style-src 'self'";
+	private static final String CONTENT_SECURITY_POLICY =
+			"default-src 'self'; base-uri 'none'; connect-src 'self'; font-src 'self'; "
+					+ "form-action 'none'; frame-ancestors 'none'; img-src 'self' data:; "
+					+ "object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'";
 	private static final String PERMISSIONS_POLICY =
 			"camera=(), geolocation=(), microphone=(), payment=(), usb=()";
 	private static final MediaType ACTUATOR_MEDIA_TYPE =
@@ -64,31 +64,40 @@ class OperationalSecurityTests {
 	}
 
 	@Test
-	void shouldApplyBrowserAndApiSecurityHeaders() throws Exception {
+	void shouldApplyApiSecurityHeaders() throws Exception {
 		// Arrange
-		var webRequest = get("/login");
 		var apiRequest = get("/api/v1/tasks");
 
 		// Act
-		var webResult = mockMvc.perform(webRequest);
 		var apiResult = mockMvc.perform(apiRequest);
 
 		// Assert
-		webResult
-				.andExpect(status().isOk())
-				.andExpect(header().string("Content-Security-Policy", WEB_CONTENT_SECURITY_POLICY))
-				.andExpect(header().string("Referrer-Policy", "no-referrer"))
-				.andExpect(header().string("Permissions-Policy", PERMISSIONS_POLICY))
-				.andExpect(header().string("X-Content-Type-Options", "nosniff"))
-				.andExpect(header().string("X-Frame-Options", "DENY"));
 		apiResult
 				.andExpect(status().isUnauthorized())
 				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-				.andExpect(header().string("Content-Security-Policy", API_CONTENT_SECURITY_POLICY))
+				.andExpect(header().string("Content-Security-Policy", CONTENT_SECURITY_POLICY))
 				.andExpect(header().string("Referrer-Policy", "no-referrer"))
 				.andExpect(header().string("Permissions-Policy", PERMISSIONS_POLICY))
 				.andExpect(header().string("X-Content-Type-Options", "nosniff"))
 				.andExpect(header().string("X-Frame-Options", "DENY"))
 				.andExpect(header().string("Cache-Control", containsString("no-store")));
+	}
+
+	@Test
+	void shouldAllowAngularDevelopmentOriginThroughCors() throws Exception {
+		// Arrange
+		var preflightRequest = options("/api/v1/tasks")
+				.header(HttpHeaders.ORIGIN, "http://localhost:4200")
+				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET");
+
+		// Act
+		var result = mockMvc.perform(preflightRequest);
+
+		// Assert
+		result.andExpect(status().isOk())
+				.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:4200"))
+				.andExpect(header().string(
+						HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
+						containsString("GET")));
 	}
 }

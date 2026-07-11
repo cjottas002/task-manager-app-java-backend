@@ -5,7 +5,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.web.ErrorProperties.IncludeAttribute;
 import org.springframework.boot.autoconfigure.web.WebProperties;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.web.server.Cookie.SameSite;
 import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.boot.web.server.autoconfigure.ServerProperties.ForwardHeadersStrategy;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -64,10 +63,9 @@ class ProductionProfileTests {
 	}
 
 	@Test
-	void shouldBindProductionErrorCookieAndProxySettings() {
+	void shouldBindProductionErrorLoggingAndProxySettings() {
 		// Arrange
 		var error = webProperties.getError();
-		var cookie = serverProperties.getServlet().getSession().getCookie();
 
 		// Act
 		var structuredLogFormat = environment.getProperty("logging.structured.format.console");
@@ -80,9 +78,6 @@ class ProductionProfileTests {
 		assertThat(error.getIncludePath()).isEqualTo(IncludeAttribute.NEVER);
 		assertThat(error.getIncludeStacktrace()).isEqualTo(IncludeAttribute.NEVER);
 		assertThat(error.getWhitelabel().isEnabled()).isFalse();
-		assertThat(cookie.getHttpOnly()).isTrue();
-		assertThat(cookie.getSecure()).isTrue();
-		assertThat(cookie.getSameSite()).isEqualTo(SameSite.LAX);
 		assertThat(serverProperties.getForwardHeadersStrategy()).isEqualTo(ForwardHeadersStrategy.FRAMEWORK);
 		assertThat(structuredLogFormat).isEqualTo("ecs");
 		assertThat(flywayEnabledByDefault).isEqualTo("false");
