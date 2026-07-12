@@ -44,7 +44,7 @@ services:
       - edge
 
   app:
-    container_name: task-manager-app
+    container_name: task-manager-app-java-backend
     image: ${APP_IMAGE:?Define APP_IMAGE with the immutable production image reference}
     user: "10001:10001"
     environment:

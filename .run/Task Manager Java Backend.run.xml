@@ -1,6 +1,6 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Task Manager App" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
-    <module name="task-manager-app" />
+  <configuration default="false" name="Task Manager Java Backend" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="task-manager-app-java-backend" />
     <option name="ACTIVE_PROFILES" value="demo" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="org.taskmanager.jlortega.TaskManagerApplication" />
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />

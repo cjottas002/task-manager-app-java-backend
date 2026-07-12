@@ -9,9 +9,9 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>org.taskmanager.jlortega</groupId>
-	<artifactId>task-manager-app</artifactId>
+	<artifactId>task-manager-app-java-backend</artifactId>
 	<version>1.0.0</version>
-	<name>task-manager-app</name>
+	<name>task-manager-app-java-backend</name>
 	<description>API REST para gestionar tareas con Spring Boot</description>
 	<properties>
 		<java.version>21</java.version>

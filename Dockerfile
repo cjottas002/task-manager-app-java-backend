@@ -28,7 +28,7 @@ FROM eclipse-temurin:21-jre-alpine@sha256:3f08b13888f595cc49edabea7250ba69499ba2
 WORKDIR /app
 RUN addgroup -S -g 10001 spring \
 	&& adduser -S -D -H -u 10001 -G spring -s /sbin/nologin spring
-COPY --from=build --chown=10001:10001 /workspace/target/task-manager-app-1.0.0.jar app.jar
+COPY --from=build --chown=10001:10001 /workspace/target/task-manager-app-java-backend-1.0.0.jar app.jar
 
 USER 10001:10001
 EXPOSE 8080
