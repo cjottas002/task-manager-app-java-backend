@@ -9,7 +9,7 @@ RUN chmod +x mvnw \
 COPY src src
 RUN ./mvnw --no-transfer-progress -Dmaven.test.skip=true clean package
 
-FROM flyway/flyway:12.4.0-alpine@sha256:b43c3d9b7227687682a9124451ac3dbc9b0003eca65290ad1dcda760345bc680 AS migration
+FROM flyway/flyway:12.11.0-alpine@sha256:6bf3a713f52c4d803a88501f8409dda2191e9ccba1454358a6de2c4cc65f71b0 AS migration
 
 USER root
 RUN addgroup -S -g 10002 migration \
