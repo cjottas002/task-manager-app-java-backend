@@ -12,7 +12,7 @@ cd "$project_root"
 secrets_dir=$(mktemp -d)
 umask 077
 
-export APP_IMAGE=${APP_IMAGE:-task-manager-app:local}
+export APP_IMAGE=${APP_IMAGE:-task-manager-app-java-backend:local}
 export MIGRATION_IMAGE=${MIGRATION_IMAGE:-task-manager-migrations:local}
 export APP_HOST=${APP_HOST:-task-manager.local}
 export HTTP_PORT=${HTTP_PORT:-18080}

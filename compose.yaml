@@ -39,8 +39,8 @@ services:
     stop_grace_period: 10s
 
   app:
-    container_name: task-manager-app
-    image: task-manager-app:local
+    container_name: task-manager-app-java-backend
+    image: task-manager-app-java-backend:local
     build:
       context: .
     environment:

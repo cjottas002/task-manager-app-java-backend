@@ -29,7 +29,7 @@ proyecto: se desarrollará como una aplicación Angular independiente.
 - Docker y Docker Compose
 - JUnit, Mockito y Testcontainers
 
-Coordenadas Maven: `org.taskmanager.jlortega:task-manager-app:1.0.0`.
+Coordenadas Maven: `org.taskmanager.jlortega:task-manager-app-java-backend:1.0.0`.
 
 ## Arquitectura
 
@@ -145,11 +145,11 @@ exportando sus variables en el entorno.
 
 ### IntelliJ IDEA
 
-El repositorio incluye la configuración compartida `Task Manager App`. IntelliJ
+El repositorio incluye la configuración compartida `Task Manager Java Backend`. IntelliJ
 debe importar el proyecto desde `pom.xml` y utilizar el JDK 21.
 
 Antes del primer arranque, inicia PostgreSQL y genera las claves RSA con los
-comandos de la sección anterior. Después selecciona `Task Manager App` en la
+comandos de la sección anterior. Después selecciona `Task Manager Java Backend` en la
 barra de configuraciones y pulsa **Run** o **Debug**.
 
 Si la aplicación está levantada mediante Compose, detén únicamente su contenedor
@@ -232,7 +232,7 @@ Generar el JAR ejecutable:
 Ejecutarlo con un entorno y perfil previamente configurados:
 
 ```bash
-java -jar target/task-manager-app-1.0.0.jar
+java -jar target/task-manager-app-java-backend-1.0.0.jar
 ```
 
 ## Configuración de producción
@@ -266,7 +266,7 @@ Después se configuran `APP_HOST`, `APP_IMAGE` y `MIGRATION_IMAGE` en `.env.prod
 Las imágenes deben fijarse por digest:
 
 ```text
-registry.example.com/task-manager-app@sha256:...
+registry.example.com/task-manager-app-java-backend@sha256:...
 ```
 
 El entorno se inicia con:

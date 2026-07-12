@@ -52,7 +52,7 @@ jobs:
           touch "$secrets_dir/jwt-public.pem"
           touch "$secrets_dir/tls-certificate.pem"
           touch "$secrets_dir/tls-private-key.pem"
-          APP_IMAGE='task-manager-app:ci' \
+          APP_IMAGE='task-manager-app-java-backend:ci' \
           MIGRATION_IMAGE='task-manager-migrations:ci' \
           APP_HOST='task-manager.local' \
           DB_BOOTSTRAP_PASSWORD_SECRET_FILE="$secrets_dir/database-bootstrap-password.txt" \
@@ -69,7 +69,7 @@ jobs:
 
       - name: Construir imágenes Docker
         run: |
-          docker build --target runtime --tag task-manager-app:local .
+          docker build --target runtime --tag task-manager-app-java-backend:local .
           docker build --target migration --tag task-manager-migrations:local .
 
       - name: Probar despliegue de producción
